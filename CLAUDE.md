@@ -21,10 +21,12 @@ Vanilla JS only — no external libraries or runtime dependencies.
 - **Alternate Line Order** (`alternateLines`) defaults to `true` and only affects two-line shooting. Its helper text explains alternating which line starts each end, including practice ends, and unchecking to always start with AB. `currentLine` identifies AB (`1`) or CD (`2`), not the line's position in an end.
 - `getFirstLine(end = state.currentEnd)` returns the starting line for an end. Use it for progression, restarting, and previews; do not assume AB starts or CD finishes every end.
 - Alternation uses the absolute end count, including practice ends. The practice-to-scoring transition does not reset it.
+- **Auto-start Next Line** (`autoStartNextLine`) defaults to `false`, is persisted in the URL, and is disabled and ignored for single-line shooting. When enabled, expiry or Finish Now on an end's first line immediately calls `nextSegment()` to start the second line's prep countdown (or shooting if prep is zero), including practice ends. Use `getFirstLine()` to identify the first line; still enter `BETWEEN` after the second line and wait for manual advancement.
+- At an automatic line handoff, use only the next line's prep/shoot cue, replacing the end cue to avoid overlapping buzzers. Keep the existing end cue for manual waits.
 - In `BETWEEN`, the right-aligned display shows only the upcoming line and end. The heading is `Next: Practice` for practice ends, otherwise `Next:`; after the last segment it is `Next: Finish`.
 - **Simpler Keyboard Controls** (`simplerKeyboardControls`) defaults to `false`. Default mode keeps separate Finish Now (`F`) and Next Line/End (`Space`) buttons.
 - In simpler mode, the primary button and Space both call `finishOrAdvance()`: finish while actively running, advance while between segments or paused/restarted. Keep the button label consistent with its action. `F` remains available to finish prep/shoot.
-- Ignore repeated Space keydowns to prevent a held key from finishing and advancing. Keep shortcuts inactive while an input or select has focus.
+- Ignore repeated Space and F keydowns to prevent a held key from finishing and advancing or immediately finishing an auto-started line. Keep shortcuts inactive while an input or select has focus.
 - New settings must be consistent across defaults, input binding, custom-preset restoration, URL loading, and URL serialization.
 
 ## Apple audio and screen wake lock
@@ -103,6 +105,7 @@ The rules that apply them are just below the state background rules in `style.cs
 - Run `node --test` for dependency-free timer and service worker regression tests (`script.test.js` and `offline.test.js`).
 - For offline changes, also check first-time download success/failure, offline reopening and refresh with a previously unseen settings URL, root and project-subdirectory hosting, and updates while a timer is running.
 - Test both control modes, prep/shoot/between states, paused/restarted behavior, and held Space keys when changing controls.
+- For automatic line starts, cover expiry and Finish Now, zero/nonzero prep, alternating/fixed order, practice-to-scoring transitions, waits after second lines, final completion, URL/custom-preset persistence, single-line disabling, paused/restarted ends, and held Space/F keys.
 - For audio/wake changes, cover opt-in behavior, URL/preset persistence, pause/between retention, finish/reset/disable cleanup, foreground recovery, denied requests, retries, and stale asynchronous results. Node tests use fake media, AudioContext, and wake-lock APIs; also check real browser playback and wake-lock support, including offline silent audio.
 - Service worker caches can hide local edits. For development, unregister the local worker and clear its app cache, or use a separate origin such as `127.0.0.1` instead of `localhost`.
 

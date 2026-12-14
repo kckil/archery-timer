@@ -257,6 +257,136 @@ function pressSpace(app, options = {}) {
     return prevented;
 }
 
+for (const alternateLines of [true, false]) {
+    for (const timePrep of [0, 10]) {
+        for (const finishEarly of [true, false]) {
+            test(`auto-starts only the second line (alternate ${alternateLines}, prep ${timePrep}, early ${finishEarly})`, () => {
+                const app = createApp(`?autoStartNextLine=true&alternateLines=${alternateLines}&timePrep=${timePrep}&practiceEnds=1&ends=2`);
+                const signals = [];
+                app.context.signals = signals;
+                vm.runInContext('playSound = type => signals.push(type)', app.context);
+                const finish = () => {
+                    if (finishEarly) {
+                        app.finishNow();
+                    } else {
+                        if (app.state.status === 'prep') {
+                            app.handleTimerExpired();
+                            assert.equal(app.state.status, 'shoot');
+                        }
+                        app.handleTimerExpired();
+                    }
+                };
+                app.startRound();
+                for (let end = 1; end <= 3; end++) {
+                    const firstLine = alternateLines && end % 2 === 0 ? 2 : 1;
+                    assert.equal(app.state.currentLine, firstLine);
+                    signals.length = 0;
+                    finish();
+                    assert.equal(app.state.currentLine, 3 - firstLine);
+                    assert.equal(app.state.currentEnd, end);
+                    assert.equal(app.state.status, timePrep ? 'prep' : 'shoot');
+                    assert.equal(app.state.remainingMs, (timePrep || app.state.config.timeShoot) * 1000);
+                    assert.equal(app.state.paused, false);
+                    assert.equal(app.state.completedEndDurations.length, end * 2 - 1);
+                    assert.equal(signals.at(-1), timePrep ? 'prep' : 'shoot');
+                    assert.equal(signals.includes('end'), false);
+                    finish();
+                    assert.equal(app.state.status, 'between');
+                    assert.equal(app.state.currentEnd, end);
+                    assert.equal(signals.at(-1), 'end');
+                    app.nextSegment();
+                }
+                assert.equal(app.state.status, 'finished');
+                app.resetRound();
+                app.startRound();
+                assert.equal(app.state.currentLine, 1);
+                assert.equal(app.state.status, timePrep ? 'prep' : 'shoot');
+            });
+        }
+    }
+}
+
+test('auto-start setting is opt-in, persists, restores custom values, and is disabled for one line', () => {
+    const app = createApp('?beepPrep=false&beepShoot=false&beepEnd=false');
+    const checkbox = app.elements.get('auto-start-next-line-check');
+    assert.equal(checkbox.checked, false);
+    checkbox.checked = true;
+    app.handleConfigChange({ target: checkbox });
+    assert.equal(app.state.config.autoStartNextLine, true);
+    const reloaded = createApp(new URL(app.context.savedURL, 'http://localhost').search);
+    assert.equal(reloaded.elements.get('auto-start-next-line-check').checked, true);
+    const preset = app.elements.get('preset-select');
+    preset.value = 'usaOutdoor';
+    app.handleConfigChange({ target: preset });
+    assert.equal(checkbox.checked, true);
+    checkbox.checked = false;
+    preset.value = 'custom';
+    app.handleConfigChange({ target: preset });
+    assert.equal(checkbox.checked, true);
+    const lines = app.elements.get('lines-select');
+    lines.value = '1';
+    app.handleConfigChange({ target: lines });
+    assert.equal(checkbox.disabled, true);
+    app.startRound();
+    app.finishNow();
+    assert.equal(app.state.status, 'between');
+    assert.equal(app.state.currentEnd, 1);
+    lines.value = '2';
+    app.handleConfigChange({ target: lines });
+    assert.equal(checkbox.disabled, false);
+    assert.equal(checkbox.checked, true);
+    checkbox.checked = false;
+    app.handleConfigChange({ target: checkbox });
+    assert.match(app.context.savedURL, /autoStartNextLine=false/);
+    const disabled = createApp('?autoStartNextLine=false&timePrep=0');
+    disabled.startRound();
+    disabled.handleTimerExpired();
+    assert.equal(disabled.state.status, 'between');
+    const single = createApp('?lines=1&autoStartNextLine=true&timePrep=0');
+    assert.equal(single.elements.get('auto-start-next-line-check').disabled, true);
+    single.startRound();
+    single.handleTimerExpired();
+    assert.equal(single.state.status, 'between');
+});
+
+for (const simplerKeyboardControls of [true, false]) {
+    test(`auto-start works with controls and paused/restarted ends (simpler ${simplerKeyboardControls})`, () => {
+        const app = createApp(`?autoStartNextLine=true&simplerKeyboardControls=${simplerKeyboardControls}&timePrep=0`);
+        app.startRound();
+        if (simplerKeyboardControls) {
+            pressSpace(app);
+            assert.equal(app.state.currentLine, 2);
+            pressSpace(app, { repeat: true });
+            assert.equal(app.state.status, 'shoot');
+            assert.equal(app.elements.get('next-btn').querySelector('.btn-label').textContent, 'Finish Now');
+            app.elements.get('next-btn').click();
+        } else {
+            pressSpace(app);
+            assert.equal(app.state.currentLine, 1);
+            app.handleKeydown({ key: 'f', code: 'KeyF', target: { tagName: 'BODY' } });
+            assert.equal(app.state.currentLine, 2);
+            assert.equal(app.elements.get('next-btn').disabled, true);
+            app.handleKeydown({ key: 'f', code: 'KeyF', target: { tagName: 'BODY' }, repeat: true });
+            assert.equal(app.state.status, 'shoot');
+            app.elements.get('finish-now-btn').click();
+        }
+        assert.equal(app.state.status, 'between');
+        app.nextSegment();
+        assert.equal(app.state.currentLine, 2);
+        app.restartEnd();
+        assert.equal(app.state.paused, true);
+        assert.equal(app.state.currentLine, 2);
+        app.togglePause();
+        app.handleTimerExpired();
+        assert.equal(app.state.currentLine, 1);
+        assert.equal(app.state.status, 'shoot');
+        app.restartEnd();
+        pressSpace(app);
+        assert.equal(app.state.currentLine, 1);
+        assert.equal(app.state.paused, false);
+    });
+}
+
 for (const timePrep of [0, 10]) {
     test(`Space finishes the active segment and a second press advances (prep ${timePrep})`, () => {
         const app = createApp(`?simplerKeyboardControls=true&practiceEnds=0&ends=1&timePrep=${timePrep}`);
