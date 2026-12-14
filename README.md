@@ -141,6 +141,15 @@ and scoring ends without resetting at the scoring transition. Uncheck it to alwa
 run AB first. The setting is disabled and ignored for single-line shooting.
 Restarting an end returns to that end's correct first line and pauses the timer.
 
+**Auto-start Next Line**, under Round Settings, is off by default and is disabled
+and ignored for single-line rounds. It is saved in the URL and retained when
+switching presets.
+When enabled, finishing the first line (on expiry or with Finish Now) immediately
+starts the second line's prep countdown, or shooting if prep time is zero.
+It respects alternating line order and applies to practice ends too. The next
+line's prep/shoot cue replaces the end cue at this handoff to avoid overlapping
+buzzers. After the second line, the timer still waits for Next Line/End.
+
 While stopped, the right-aligned display shows only what comes next: **Next:**
 (or **Next: Practice**) above the line and end number, such as **CD 1/2**.
 Between lines, the end number stays the same; after both lines finish, it advances.
@@ -160,7 +169,7 @@ When enabled, one primary button switches between **Finish Now** while running a
 | Reset round (with confirmation) | `K` | `K` |
 | Toggle timer format | `T` | `T` |
 
-Holding Space does not repeat finish/advance actions. Timer shortcuts are ignored
+Holding Space or F does not repeat finish/advance actions. Timer shortcuts are ignored
 while an input or select has focus. Hotkey hints are hidden on phone layouts.
 
 ## 🎨 Theming
@@ -179,6 +188,7 @@ All settings are saved in the URL query string. This allows users to bookmark th
 | Setting | URL parameter | Default |
 |---|---|---|
 | Alternate Line Order | `alternateLines=true` or `alternateLines=false` | `true` |
+| Auto-start Next Line | `autoStartNextLine=true` or `autoStartNextLine=false` | `false` |
 | Simpler Keyboard Controls | `simplerKeyboardControls=true` or `simplerKeyboardControls=false` | `false` |
 | Optimize Audio for Apple Devices | `optimizeAppleAudio=true` or `optimizeAppleAudio=false` | `false` |
 | Keep Screen Awake | `keepScreenAwake=true` or `keepScreenAwake=false` | `false` |

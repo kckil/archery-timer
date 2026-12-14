@@ -7,6 +7,7 @@ const DEFAULTS = {
     preset: 'usa18m',
     lines: 2,
     alternateLines: true,
+    autoStartNextLine: false,
     simplerKeyboardControls: false,
     optimizeAppleAudio: false,
     keepScreenAwake: false,
@@ -104,6 +105,7 @@ function init() {
         preset: document.getElementById('preset-select'),
         lines: document.getElementById('lines-select'),
         alternateLines: document.getElementById('alternate-lines-check'),
+        autoStartNextLine: document.getElementById('auto-start-next-line-check'),
         simplerKeyboardControls: document.getElementById('simpler-keyboard-controls-check'),
         optimizeAppleAudio: document.getElementById('optimize-apple-audio-check'),
         keepScreenAwake: document.getElementById('keep-screen-awake-check'),
@@ -237,6 +239,7 @@ function handleConfigChange(e) {
         i.practiceEnds.value = cc.practiceEnds;
         i.lines.value = cc.lines;
         i.alternateLines.checked = cc.alternateLines;
+        i.autoStartNextLine.checked = cc.autoStartNextLine;
         i.simplerKeyboardControls.checked = cc.simplerKeyboardControls;
         i.optimizeAppleAudio.checked = cc.optimizeAppleAudio;
         i.keepScreenAwake.checked = cc.keepScreenAwake;
@@ -250,10 +253,12 @@ function handleConfigChange(e) {
     c.preset = i.preset.value;
     c.lines = parseInt(i.lines.value);
     c.alternateLines = i.alternateLines.checked;
+    c.autoStartNextLine = i.autoStartNextLine.checked;
     c.simplerKeyboardControls = i.simplerKeyboardControls.checked;
     c.optimizeAppleAudio = i.optimizeAppleAudio.checked;
     c.keepScreenAwake = i.keepScreenAwake.checked;
     i.alternateLines.disabled = c.lines !== 2;
+    i.autoStartNextLine.disabled = c.lines !== 2;
     c.ends = parseInt(i.ends.value);
     c.practiceEnds = parseInt(i.practiceEnds.value);
     c.timePrep = parseInt(i.timePrep.value);
@@ -295,6 +300,7 @@ function loadConfigFromURL() {
     if (params.has('preset')) c.preset = params.get('preset');
     if (params.has('lines')) c.lines = parseInt(params.get('lines'));
     if (params.has('alternateLines')) c.alternateLines = params.get('alternateLines') === 'true';
+    if (params.has('autoStartNextLine')) c.autoStartNextLine = params.get('autoStartNextLine') === 'true';
     if (params.has('simplerKeyboardControls')) c.simplerKeyboardControls = params.get('simplerKeyboardControls') === 'true';
     if (params.has('optimizeAppleAudio')) c.optimizeAppleAudio = params.get('optimizeAppleAudio') === 'true';
     if (params.has('keepScreenAwake')) c.keepScreenAwake = params.get('keepScreenAwake') === 'true';
@@ -314,10 +320,12 @@ function loadConfigFromURL() {
     i.preset.value = c.preset;
     i.lines.value = c.lines;
     i.alternateLines.checked = c.alternateLines;
+    i.autoStartNextLine.checked = c.autoStartNextLine;
     i.simplerKeyboardControls.checked = c.simplerKeyboardControls;
     i.optimizeAppleAudio.checked = c.optimizeAppleAudio;
     i.keepScreenAwake.checked = c.keepScreenAwake;
     i.alternateLines.disabled = c.lines !== 2;
+    i.autoStartNextLine.disabled = c.lines !== 2;
     i.ends.value = c.ends;
     i.practiceEnds.value = c.practiceEnds;
     i.timePrep.value = c.timePrep;
@@ -427,15 +435,19 @@ function handleTimerExpired() {
     if (state.status === STATE.PREP) {
         enterState(STATE.SHOOT);
     } else if (state.status === STATE.SHOOT) {
-        playSound('end');
-        enterState(STATE.BETWEEN);
+        finishNow();
     }
 }
 
 function finishNow() {
     if (state.status === STATE.PREP || state.status === STATE.SHOOT) {
-        playSound('end');
-        enterState(STATE.BETWEEN);
+        if (state.config.autoStartNextLine && state.config.lines === 2 && state.currentLine === getFirstLine()) {
+            // Use the next line's cue instead of overlapping end and prep/shoot signals.
+            nextSegment();
+        } else {
+            playSound('end');
+            enterState(STATE.BETWEEN);
+        }
     }
 }
 
@@ -920,7 +932,7 @@ function handleKeydown(e) {
     }
 
     // f for "finish now"
-    if (key === 'f') {
+    if (key === 'f' && !e.repeat) {
         if (state.status === STATE.PREP || state.status === STATE.SHOOT) finishNow();
     }
 
